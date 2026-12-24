@@ -11,11 +11,12 @@ from selenium.webdriver.common.by import By
 from job_scraper.items import UpworkJobItem
 
 
+# FIXME this only works on my machine so we need to fix it if we would run upwork spider
 def setup_selenium():
     options = Options()
     options.binary_location = "/bin/brave-browser"
     options.add_argument(
-        "--user-data-dir='/home/bashir/.config/BraveSoftware/Brave-Browser'"
+        "--user-data-dir=/home/bashir/.config/BraveSoftware/Brave-Browser"
     )
     options.add_argument("--headless=new")
     options.add_argument("--window-size=1920,1080") # Optional: Set viewport size
@@ -36,11 +37,12 @@ class UpworkspiderSpider(scrapy.Spider):
     name = "upworkspider"
     allowed_domains = ["upwork.com"]
     # start_urls = ["https://upwork.com"]
-    print("Setting up Selenium...")
-    driver = setup_selenium()
-    print("Selenium setup complete")
 
     def start_requests(self):
+        print("Setting up Selenium...")
+        self.driver = setup_selenium()
+        print("Selenium setup complete")
+
         self.driver.get(
             "https://www.upwork.com/nx/search/jobs?q=&" \
             "sort=recency&page=1&per_page=50"
