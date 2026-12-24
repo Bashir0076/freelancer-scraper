@@ -14,7 +14,7 @@ NEWSPIDER_MODULE = "job_scraper.spiders"
 
 ADDONS = {}
 
-OUTPUT_DIR_NAME = "output"
+OUTPUT_DIR_NAME = "scraper_output"
 OUTPUT_DB_FILE_NAME = "scraped_jobs.db"
 
 

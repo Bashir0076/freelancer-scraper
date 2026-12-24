@@ -2,8 +2,6 @@
 
 A Python/Scrapy project that collects publicly accessible job listings from Freelancer.com, follows the site's job-listing pagination, normalizes listing fields, and stores listings and their skills in a local SQLite database. It also contains an **unfinished Upwork/Selenium prototype**; that spider is not ready for use.
 
-> Use this project only where permitted. Check the target site's current Terms of Service and `robots.txt`, comply with applicable laws, and keep request rates conservative. The scraper is configured to obey `robots.txt`. Do not use it to access private data or bypass access controls.
-
 ## Requirements
 
 - Python 3.10 or newer
@@ -50,16 +48,15 @@ The schema stores jobs in `freelancer_jobs`, skill names in `skills`, and the ma
 
 - **Freelancer spider:** implemented with CSS/XPath selectors; selectors may need maintenance as the site changes.
 - **SQLite pipeline:** initializes the included schema and saves Freelancer listings.
-- **Email alerts:** optional Gmail SMTP notifications for selected errors and detected page-layout changes.
+- **Email alerts:** (NOT WORKING YET) optional Gmail SMTP notifications for selected errors and detected page-layout changes.
 - **Upwork spider:** experimental and incomplete; currently relies on machine-specific Selenium/browser assumptions and does not yield extracted job records.
-- **Tests:** no automated test suite is currently included. `test.py` is a local Selenium smoke script, not a portable test suite.
 
 ## Configuration and privacy
 
 - Do not add account cookies, session tokens, passwords, or personal browser profiles to source control.
 - Email alerts can include a URL and up to 5,000 characters of the HTTP response body. Configure the recipient accordingly and avoid sending sensitive page content.
 - Scraped listings may contain personal or copyrighted material. Handle and retain collected data responsibly.
-- The Upwork prototype has local browser and driver paths that must be configured before attempting to use it.
+- The Upwork prototype has local browser and driver paths that must be configured before attempting to use it (NOT WORKING YET. don't try it).
 
 ## License
 

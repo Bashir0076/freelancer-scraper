@@ -10,7 +10,7 @@ import yagmail
 import dotenv
 
 
-dotenv.load_dotenv()
+dotenv.load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 
 def add_params(url):
@@ -47,8 +47,9 @@ subject_with_layout_change = (
 )
 subject = "Freelancer Scraper Report (Success)"
 
-# Not working with me for some reason (I've checked and my problem was with Gmail auth)
-# FIXME: I'll fix it later... propably
+# Not working with me for some reason (I think my problem is with Gmail auth)
+# FIXME: I'll fix it later... maybe
+# UPDATE: I still have no idea if this actually works or not
 def mail_admin(
     is_html_change=False,
     is_server_error=False,
