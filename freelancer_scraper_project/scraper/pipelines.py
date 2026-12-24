@@ -9,16 +9,22 @@ from pathlib import Path
 
 # useful for handling different item types with a single interface
 from itemadapter import ItemAdapter
-from freelancer_scraper_project.items import FreelancerJobItem, UpworkJobItem
+from scraper.items import FreelancerJobItem, UpworkJobItem
+from scraper.utils import create_db
+from scraper.settings import OUTPUT_DB_FILE_NAME, OUTPUT_DIR_NAME
 
 
 class FreelancerScraperProjectPipeline:
     def open_spider(self, spider):
         project_dir = Path(__file__).resolve().parents[1]
-        output_dir = Path(__file__).resolve().parent / "output"
+        
+        output_dir = project_dir / OUTPUT_DIR_NAME
         output_dir.mkdir(parents=True, exist_ok=True)
+        output_db_path = Path(output_dir / OUTPUT_DB_FILE_NAME).resolve()
+        if not output_db_path.is_file():
+            create_db(output_db_path)
 
-        self.conn = sqlite3.connect(output_dir / "scraped_jobs.db")
+        self.conn = sqlite3.connect(output_db_path)
         schema_path = project_dir / "schema.sql"
         self.conn.executescript(schema_path.read_text(encoding="utf-8"))
 

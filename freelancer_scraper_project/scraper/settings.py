@@ -14,12 +14,15 @@ NEWSPIDER_MODULE = "freelancer_scraper_project.spiders"
 
 ADDONS = {}
 
+OUTPUT_DIR_NAME = "output"
+OUTPUT_DB_FILE_NAME = "scraped_jobs.db"
+
 
 # Crawl responsibly by identifying yourself (and your website) on the user-agent
 #USER_AGENT = "freelancer_scraper_project (+http://www.yourdomain.com)"
 
-# Respect the target site's robots.txt rules.
-ROBOTSTXT_OBEY = True
+# Respect the target site's robots.txt rules... Nope
+ROBOTSTXT_OBEY = False
 
 # Concurrency and throttling settings
 #CONCURRENT_REQUESTS = 16

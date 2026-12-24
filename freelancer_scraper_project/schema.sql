@@ -14,7 +14,9 @@ CREATE TABLE IF NOT EXISTS freelancer_jobs (
     currency      TEXT,
     is_fixed      INTEGER CHECK (is_fixed IN (0, 1)),
     bids          INTEGER CHECK (bids IS NULL OR bids >= 0),
-    is_private    INTEGER NOT NULL CHECK (is_private IN (0, 1))
+    is_private    INTEGER NOT NULL CHECK (is_private IN (0, 1)),
+
+    UNIQUE(title, description)
 );
 
 CREATE TABLE IF NOT EXISTS skills (

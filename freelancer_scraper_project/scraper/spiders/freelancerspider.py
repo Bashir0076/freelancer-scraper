@@ -4,8 +4,8 @@ import time
 import scrapy
 from scrapy.http.response import Response
 
-from freelancer_scraper_project.items import FreelancerJobItem
-from freelancer_scraper_project.utils import add_params, mail_admin
+from scraper.items import FreelancerJobItem
+from scraper.utils import add_params, mail_admin
 
 
 

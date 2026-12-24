@@ -3,6 +3,8 @@ from urllib.parse import urlencode
 import os
 import html
 import smtplib
+import sqlite3
+from pathlib import Path
 
 import yagmail
 import dotenv
@@ -23,20 +25,27 @@ def add_params(url):
     return url + separator + encoded_params
 
 
+def create_db(db_path):
+    conn = sqlite3.connect(db_path)
+    cur = conn.cursor()
+
+    schema_path = Path(__file__).resolve().parent.parent / "schema.sql"
+
+    cur.executescript(schema_path.read_text(encoding="utf-8"))
+
+    
+
+
 subject_with_server_error = (
     "Freelancer Scraper Report (Server Error Encountered)"
 )
-
 subject_with_block = (
     "Freelancer Scraper Report (Probably Got Blocked)"
 )
-
 subject_with_layout_change = (
     "Freelancer Scraper Report (Layout Has Changed)"
 )
-
 subject = "Freelancer Scraper Report (Success)"
-
 
 # Not working with me for some reason (I've checked and my problem was with Gmail auth)
 # FIXME: I'll fix it later... propably
