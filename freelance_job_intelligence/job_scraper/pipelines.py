@@ -9,9 +9,9 @@ from pathlib import Path
 
 # useful for handling different item types with a single interface
 from itemadapter import ItemAdapter
-from scraper.items import FreelancerJobItem, UpworkJobItem
-from scraper.utils import create_db
-from scraper.settings import OUTPUT_DB_FILE_NAME, OUTPUT_DIR_NAME
+from job_scraper.items import FreelancerJobItem, UpworkJobItem
+from job_scraper.utils import create_db
+from job_scraper.settings import OUTPUT_DB_FILE_NAME, OUTPUT_DIR_NAME
 
 
 class FreelancerScraperProjectPipeline:

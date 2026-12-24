@@ -1,4 +1,4 @@
-# Scrapy settings for freelancer_scraper_project project
+# Scrapy settings for job_scraper project
 #
 # For simplicity, this file contains only settings considered important or
 # commonly used. You can find more settings consulting the documentation:
@@ -7,10 +7,10 @@
 #     https://docs.scrapy.org/en/latest/topics/downloader-middleware.html
 #     https://docs.scrapy.org/en/latest/topics/spider-middleware.html
 
-BOT_NAME = "freelancer_scraper_project"
+BOT_NAME = "job_scraper"
 
-SPIDER_MODULES = ["freelancer_scraper_project.spiders"]
-NEWSPIDER_MODULE = "freelancer_scraper_project.spiders"
+SPIDER_MODULES = ["job_scraper.spiders"]
+NEWSPIDER_MODULE = "job_scraper.spiders"
 
 ADDONS = {}
 
@@ -19,7 +19,7 @@ OUTPUT_DB_FILE_NAME = "scraped_jobs.db"
 
 
 # Crawl responsibly by identifying yourself (and your website) on the user-agent
-#USER_AGENT = "freelancer_scraper_project (+http://www.yourdomain.com)"
+#USER_AGENT = "job_scraper (+http://www.yourdomain.com)"
 
 # Respect the target site's robots.txt rules... Nope
 ROBOTSTXT_OBEY = False
@@ -45,13 +45,13 @@ DOWNLOAD_DELAY = 1
 # Enable or disable spider middlewares
 # See https://docs.scrapy.org/en/latest/topics/spider-middleware.html
 #SPIDER_MIDDLEWARES = {
-#    "freelancer_scraper_project.middlewares.FreelancerScraperProjectSpiderMiddleware": 543,
+#    "job_scraper.middlewares.FreelancerScraperProjectSpiderMiddleware": 543,
 #}
 
 # Enable or disable downloader middlewares
 # See https://docs.scrapy.org/en/latest/topics/downloader-middleware.html
 DOWNLOADER_MIDDLEWARES = {
-   "freelancer_scraper_project.middlewares.FreelancerScraperProjectDownloaderMiddleware": 543,
+   "job_scraper.middlewares.FreelancerScraperProjectDownloaderMiddleware": 543,
 }
 
 # Enable or disable extensions
@@ -63,7 +63,7 @@ DOWNLOADER_MIDDLEWARES = {
 # Configure item pipelines
 # See https://docs.scrapy.org/en/latest/topics/item-pipeline.html
 ITEM_PIPELINES = {
-   "freelancer_scraper_project.pipelines.FreelancerScraperProjectPipeline": 300,
+   "job_scraper.pipelines.FreelancerScraperProjectPipeline": 300,
 }
 
 # Enable and configure the AutoThrottle extension (disabled by default)
