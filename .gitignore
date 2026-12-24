@@ -1,3 +1,6 @@
+# My personal file for running my curios tests
+-testing*-.py 
+
 # Python
 __pycache__/
 *.py[cod]
