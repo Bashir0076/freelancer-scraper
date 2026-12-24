@@ -31,6 +31,15 @@ htmlcov/
 .env.*
 !.env.example
 
+# Scraped data and local databases
+*.db
+*.sqlite
+*.sqlite3
+*.jsonl
+*.csv
+freelancer_scraper_project/freelancer_scraper_project/output/*
+!freelancer_scraper_project/freelancer_scraper_project/output/.gitkeep
+
 # Logs and temporary files
 *.log
 *.tmp

@@ -1,0 +1,4 @@
+Scrapy>=2.11,<3
+python-dotenv>=1,<2
+yagmail>=0.15,<1
+selenium>=4.20,<5

@@ -5,6 +5,7 @@
 
 import re
 import sqlite3
+from pathlib import Path
 
 # useful for handling different item types with a single interface
 from itemadapter import ItemAdapter
@@ -12,7 +13,17 @@ from freelancer_scraper_project.items import FreelancerJobItem, UpworkJobItem
 
 
 class FreelancerScraperProjectPipeline:
-    conn = sqlite3.connect("/output/scraped_jobs.db")
+    def open_spider(self, spider):
+        project_dir = Path(__file__).resolve().parents[1]
+        output_dir = Path(__file__).resolve().parent / "output"
+        output_dir.mkdir(parents=True, exist_ok=True)
+
+        self.conn = sqlite3.connect(output_dir / "scraped_jobs.db")
+        schema_path = project_dir / "schema.sql"
+        self.conn.executescript(schema_path.read_text(encoding="utf-8"))
+
+    def close_spider(self, spider):
+        self.conn.close()
 
     def process_item(self, item):
         if isinstance(item, FreelancerJobItem):

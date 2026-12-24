@@ -8,10 +8,7 @@ import yagmail
 import dotenv
 
 
-dotenv.load_dotenv(
-    "/home/bashir/Projects/python/freelancer-scraper/"
-    "freelancer_scraper_project/freelancer_scraper_project/.env"
-)
+dotenv.load_dotenv()
 
 
 def add_params(url):
