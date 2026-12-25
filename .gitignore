@@ -1,5 +1,9 @@
 # My personal file for running my curios tests
--testing*-.py 
+-testing*-.
+
+#
+scraper_output/*
+analyzer_output/*
 
 # Python
 __pycache__/
