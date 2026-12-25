@@ -1,278 +1,192 @@
-"""
-Analyze scraped Freelancer jobs and export skill statistics as JSON.
-
-The analyzer reads the SQLite database created by the Scrapy pipeline and
-writes one JSON file for each supported ranking to ``analyzer_output``.
-"""
+"""Analyze USD Freelancer jobs and export consolidated skill reports."""
 
 from __future__ import annotations
 
 import argparse
 import json
 import sqlite3
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable
-
 
 PROJECT_DIR = Path(__file__).resolve().parent
-DEFAULT_DB_PATH = PROJECT_DIR / "scraper_output" / "scraped_jobs.db"
-DEFAULT_OUTPUT_DIR = PROJECT_DIR / "analyzer_output"
+DEFAULT_DB = PROJECT_DIR / "scraper_output" / "scraped_jobs.db"
+DEFAULT_OUTPUT = PROJECT_DIR / "analyzer_output"
+STATE_FILE = ".analyzer_state.json"
 
-skills: dict[str, dict] = {}
+AGGREGATE_SQL = """
+WITH
+prices AS (
+    SELECT js.skill_id, j.average_price AS value,
+           ROW_NUMBER() OVER (PARTITION BY js.skill_id ORDER BY j.average_price) AS pos,
+           COUNT(*) OVER (PARTITION BY js.skill_id) AS n
+    FROM job_skills AS js
+    JOIN freelancer_jobs AS j ON j.id = js.job_id
+    WHERE j.is_private = 0 AND j.currency = '$' AND j.average_price IS NOT NULL
+      {period_filter}
+),
+price_medians AS (
+    SELECT skill_id, AVG(value) AS median_price FROM prices
+    WHERE pos IN ((n + 1) / 2, (n + 2) / 2) GROUP BY skill_id
+),
+bids AS (
+    SELECT js.skill_id, j.bids AS value,
+           ROW_NUMBER() OVER (PARTITION BY js.skill_id ORDER BY j.bids) AS pos,
+           COUNT(*) OVER (PARTITION BY js.skill_id) AS n
+    FROM job_skills AS js
+    JOIN freelancer_jobs AS j ON j.id = js.job_id
+    WHERE j.is_private = 0 AND j.currency = '$' AND j.bids IS NOT NULL
+      {period_filter}
+),
+bid_medians AS (
+    SELECT skill_id, AVG(value) AS median_offer FROM bids
+    WHERE pos IN ((n + 1) / 2, (n + 2) / 2) GROUP BY skill_id
+),
+totals AS (
+    SELECT s.id, s.name, COUNT(DISTINCT j.id) AS demand, SUM(j.bids) AS total_offers
+    FROM skills AS s
+    JOIN job_skills AS js ON js.skill_id = s.id
+    JOIN freelancer_jobs AS j ON j.id = js.job_id
+    WHERE j.is_private = 0 AND j.currency = '$' {period_filter}
+    GROUP BY s.id, s.name
+)
+SELECT t.id, t.name, t.demand, t.total_offers,
+       pm.median_price, bm.median_offer
+FROM totals AS t
+LEFT JOIN price_medians AS pm ON pm.skill_id = t.id
+LEFT JOIN bid_medians AS bm ON bm.skill_id = t.id
+ORDER BY t.name COLLATE NOCASE
+"""
 
 
-def get_skills(db_path: str | Path = DEFAULT_DB_PATH) -> dict[str, dict]:
-    """Aggregate skill metrics in SQLite and store only compact scalar results."""
-    global skills
+def _write_json(path: Path, data: object) -> None:
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    with temporary.open("w", encoding="utf-8") as output:
+        json.dump(data, output, indent=2, ensure_ascii=False)
+        output.write("\n")
+    temporary.replace(path)
 
-    db_path = Path(db_path).resolve()
-    if not db_path.is_file():
-        raise FileNotFoundError(f"Scraped jobs database not found: {db_path}")
 
-    aggregated: dict[str, dict] = {}
-    connection = sqlite3.connect(db_path)
-    connection.row_factory = sqlite3.Row
-
-    try:
-        cursor = connection.execute(
-            """
-            WITH
-            ranked_prices AS (
-                SELECT js.skill_id,
-                       j.average_price AS value,
-                       ROW_NUMBER() OVER (
-                           PARTITION BY js.skill_id
-                           ORDER BY j.average_price
-                       ) AS position,
-                       COUNT(*) OVER (PARTITION BY js.skill_id) AS value_count
-                FROM job_skills AS js
-                JOIN freelancer_jobs AS j ON j.id = js.job_id
-                WHERE j.is_private = 0 AND j.average_price IS NOT NULL
+def _analyze(connection: sqlite3.Connection, period: str | None = None) -> list[dict]:
+    length = 7 if period and len(period) == 7 else 4
+    period_filter = f"AND substr(j.date_scraped, 1, {length}) = ?" if period else ""
+    rows = connection.execute(
+        AGGREGATE_SQL.format(period_filter=period_filter),
+        (period, period, period) if period else (),
+    )
+    skills = [
+        {
+            "id": row["id"],
+            "name": row["name"],
+            "demand": row["demand"],
+            "median_price": row["median_price"],
+            "median_offer": row["median_offer"],
+            "total_offers": row["total_offers"] or 0,
+            "demand_to_offer": (
+                row["demand"] / row["total_offers"]
+                if row["total_offers"] and row["total_offers"] > 0
+                else None
             ),
-            median_prices AS (
-                SELECT skill_id,
-                       AVG(value) AS median_price
-                FROM ranked_prices
-                WHERE position IN ((value_count + 1) / 2,
-                                   (value_count + 2) / 2)
-                GROUP BY skill_id
-            ),
-            ranked_bids AS (
-                SELECT js.skill_id,
-                       j.bids AS value,
-                       ROW_NUMBER() OVER (
-                           PARTITION BY js.skill_id
-                           ORDER BY j.bids
-                       ) AS position,
-                       COUNT(*) OVER (PARTITION BY js.skill_id) AS value_count
-                FROM job_skills AS js
-                JOIN freelancer_jobs AS j ON j.id = js.job_id
-                WHERE j.is_private = 0 AND j.bids IS NOT NULL
-            ),
-            median_bids AS (
-                SELECT skill_id,
-                       AVG(value) AS median_offer
-                FROM ranked_bids
-                WHERE position IN ((value_count + 1) / 2,
-                                   (value_count + 2) / 2)
-                GROUP BY skill_id
-            ),
-            base_counts AS (
-                SELECT s.id AS skill_id,
-                       s.name AS skill_name,
-                       COUNT(DISTINCT j.id) AS occurrences,
-                       SUM(j.bids) AS total_offers
-                FROM skills AS s
-                JOIN job_skills AS js ON js.skill_id = s.id
-                JOIN freelancer_jobs AS j ON j.id = js.job_id
-                WHERE j.is_private = 0
-                GROUP BY s.id, s.name
-            )
-            SELECT bc.skill_id,
-                   bc.skill_name,
-                   bc.occurrences,
-                   mp.median_price,
-                   mb.median_offer,
-                   bc.total_offers
-            FROM base_counts AS bc
-            LEFT JOIN median_prices AS mp ON mp.skill_id = bc.skill_id
-            LEFT JOIN median_bids AS mb ON mb.skill_id = bc.skill_id
-            ORDER BY bc.skill_name COLLATE NOCASE
-            """
+        }
+        for row in rows
+    ]
+
+    metrics = ("median_price", "demand", "median_offer", "demand_to_offer")
+    for metric in metrics:
+        ranked = sorted(
+            (skill for skill in skills if skill[metric] is not None),
+            key=lambda skill: (-skill[metric], skill["name"].casefold()),
         )
-
-        for row in cursor:
-            occurrences = int(row["occurrences"])
-            total_offers = row["total_offers"]
-            total_offers = int(total_offers) if total_offers is not None else 0
-            demand_to_offer = occurrences / total_offers if total_offers > 0 else None
-
-            skill_id = str(row["skill_id"])
-            aggregated[skill_id] = {
-                "id": row["skill_id"],
-                "name": row["skill_name"],
-                "prices": [],
-                "median_price": row["median_price"],
-                "occurences": occurrences,
-                "demand": occurrences,
-                "bids": [],
-                "median_offer": row["median_offer"],
-                "total_offers": total_offers,
-                "demand_to_offer": demand_to_offer,
-            }
-    finally:
-        connection.close()
-
-    skills = aggregated
+        ranks = {skill["id"]: index for index, skill in enumerate(ranked, 1)}
+        for skill in skills:
+            skill[f"{metric}_rank"] = ranks.get(skill["id"])
     return skills
 
 
-def _skill_list() -> list[dict]:
-    return list(skills.values())
-
-
-def _sort_skills(key: Callable[[dict], float | int | None], *, reverse: bool = True) -> list[dict]:
-    """Sort skills while keeping skills with no usable metric at the end."""
-    ranked: list[tuple[float | int, dict]] = []
-    unranked: list[dict] = []
-
-    for skill in skills.values():
-        metric = key(skill)
-        if metric is None:
-            unranked.append(skill)
-        else:
-            ranked.append((metric, skill))
-
-    ranked.sort(key=lambda item: (item[0], str(item[1]["name"]).lower()), reverse=reverse)
-    unranked.sort(key=lambda skill: str(skill["name"]).lower())
-    return [skill for _, skill in ranked] + unranked
-
-
-def get_skills_by_median_price() -> list[dict]:
-    """Return skills ordered by highest median price."""
-    return _sort_skills(lambda skill: skill["median_price"])
-
-
-def get_skills_by_lowest_median_price() -> list[dict]:
-    """Return skills ordered by lowest median price."""
-    return sorted(
-        (skill for skill in _skill_list() if skill["median_price"] is not None),
-        key=lambda skill: (skill["median_price"], str(skill["name"]).lower()),
-    )
-
-
-def get_skills_by_highest_demand() -> list[dict]:
-    """Return skills ordered by job occurrence count."""
-    return _sort_skills(lambda skill: skill["demand"])
-
-
-def get_skills_by_highest_price() -> list[dict]:
-    """Backward-compatible alias for demand ranking."""
-    return get_skills_by_highest_demand()
-
-
-def get_skills_by_highest_offer() -> list[dict]:
-    """Return skills ordered by highest median bid count per job."""
-    return _sort_skills(lambda skill: skill["median_offer"])
-
-
-def get_skills_by_lowest_offer() -> list[dict]:
-    """Return skills ordered by lowest median bid count per job."""
-    return sorted(
-        (skill for skill in _skill_list() if skill["median_offer"] is not None),
-        key=lambda skill: (skill["median_offer"], str(skill["name"]).lower()),
-    )
-
-
-def get_skills_by_highest_demand_to_offer() -> list[dict]:
-    """Return skills ordered by demand divided by total bids/offers."""
-    return _sort_skills(lambda skill: skill["demand_to_offer"])
-
-
-def get_skills_by_lowest_demand_to_offer() -> list[dict]:
-    """Return skills ordered by lowest demand-to-offer ratio."""
-    return sorted(
-        (skill for skill in _skill_list() if skill["demand_to_offer"] is not None),
-        key=lambda skill: (skill["demand_to_offer"], str(skill["name"]).lower()),
-    )
-
-
-def get_all_skills() -> list[dict]:
-    """Return all skills with demand, median offer, median price, and ranks."""
-    ranked: dict[str, list[dict]] = {
-        "median_price": get_skills_by_median_price(),
-        "demand": get_skills_by_highest_demand(),
-        "offer": get_skills_by_highest_offer(),
-        "demand_to_offer": get_skills_by_highest_demand_to_offer(),
-    }
-
-    rank_maps = {}
-    for rank_name, ranking in ranked.items():
-        rank_maps[rank_name] = {
-            str(skill["id"]): position
-            for position, skill in enumerate(ranking, start=1)
-        }
-
-    return [
-        {
-            **skill,
-            "median_price_rank": rank_maps["median_price"].get(str(skill["id"])),
-            "demand_rank": rank_maps["demand"].get(str(skill["id"])),
-            "median_offer_rank": rank_maps["offer"].get(str(skill["id"])),
-            "demand_to_offer_rank": rank_maps["demand_to_offer"].get(str(skill["id"])),
-        }
-        for skill in sorted(_skill_list(), key=lambda item: str(item["name"]).lower())
-    ]
-
-
-def write_json(output_dir: str | Path = DEFAULT_OUTPUT_DIR) -> dict[str, Path]:
-    """Generate all requested analyzer JSON files."""
-    output_dir = Path(output_dir)
+def analyze(db_path: str | Path = DEFAULT_DB, output_dir: str | Path = DEFAULT_OUTPUT) -> dict:
+    """Write all-time, monthly, yearly, and run-metadata reports."""
+    db_path, output_dir = Path(db_path), Path(output_dir)
+    if not db_path.is_file():
+        raise FileNotFoundError(f"Scraped jobs database not found: {db_path}")
     output_dir.mkdir(parents=True, exist_ok=True)
+    state_path = output_dir / STATE_FILE
+    previous = json.loads(state_path.read_text(encoding="utf-8")) if state_path.exists() else None
 
-    rankings = (
-        ("skills_by_highest_median_price.json", get_skills_by_median_price()),
-        ("skills_by_highest_demand.json", get_skills_by_highest_demand()),
-        ("skills_by_highest_offer.json", get_skills_by_highest_offer()),
-        ("skills_by_highest_demand_to_offer.json", get_skills_by_highest_demand_to_offer()),
-        ("skills_all.json", get_all_skills()),
-        ("skills_by_lowest_median_price.json", get_skills_by_lowest_median_price()),
-        ("skills_by_lowest_offer.json", get_skills_by_lowest_offer()),
-        ("skills_by_lowest_demand_to_offer.json", get_skills_by_lowest_demand_to_offer()),
-    )
+    connection = sqlite3.connect(db_path)
+    connection.row_factory = sqlite3.Row
+    try:
+        total_jobs, private_jobs, max_id = connection.execute(
+            "SELECT COUNT(*), SUM(is_private), COALESCE(MAX(id), 0) FROM freelancer_jobs"
+        ).fetchone()
+        analyzed_jobs = connection.execute(
+            "SELECT COUNT(*) FROM freelancer_jobs WHERE is_private = 0 AND currency = '$'"
+        ).fetchone()[0]
+        skills_all = _analyze(connection)
+        _write_json(output_dir / "skills_all.json", skills_all)
 
-    written: dict[str, Path] = {}
-    for filename, data in rankings:
-        destination = output_dir / filename
-        temporary = destination.with_suffix(destination.suffix + ".tmp")
-        with temporary.open("w", encoding="utf-8") as output:
-            json.dump(data, output, indent=2, ensure_ascii=False)
-            output.write("\n")
-        temporary.replace(destination)
-        written[filename] = destination
+        months = [row[0] for row in connection.execute(
+            "SELECT DISTINCT substr(date_scraped, 1, 7) FROM freelancer_jobs "
+            "WHERE is_private = 0 AND currency = '$' ORDER BY 1"
+        )]
+        years = [row[0] for row in connection.execute(
+            "SELECT DISTINCT substr(date_scraped, 1, 4) FROM freelancer_jobs "
+            "WHERE is_private = 0 AND currency = '$' ORDER BY 1"
+        )]
+        for month in months:
+            _write_json(output_dir / f"skills_by_month_{month}.json", _analyze(connection, month))
+        for year in years:
+            _write_json(output_dir / f"skills_by_year_{year}.json", _analyze(connection, year))
 
-    return written
+        analyzed_at = datetime.now(timezone.utc).isoformat()
+        new_jobs = None
+        if previous is not None:
+            new_jobs = connection.execute(
+                "SELECT COUNT(*) FROM freelancer_jobs WHERE id > ?",
+                (previous["max_job_id"],),
+            ).fetchone()[0]
+        metadata = {
+            "analyzed_at": analyzed_at,
+            "total_jobs": total_jobs,
+            "jobs_analyzed": analyzed_jobs,
+            "skills_analyzed": len(skills_all),
+            "jobs_not_analyzed": total_jobs - analyzed_jobs,
+            "private_jobs": private_jobs or 0,
+            "new_jobs_since_previous_analysis": new_jobs,
+            "previous_analysis_exists": previous is not None,
+            "monthly_reports": len(months),
+            "yearly_reports": len(years),
+        }
+        _write_json(output_dir / "analysis_metadata.json", metadata)
 
+        expected = {
+            "skills_all.json",
+            "analysis_metadata.json",
+            *(f"skills_by_month_{month}.json" for month in months),
+            *(f"skills_by_year_{year}.json" for year in years),
+        }
 
-def analyze(
-    db_path: str | Path = DEFAULT_DB_PATH,
-    output_dir: str | Path = DEFAULT_OUTPUT_DIR,
-) -> dict[str, Path]:
-    """Load the database and write every JSON ranking."""
-    get_skills(db_path)
-    return write_json(output_dir)
+        # Remove obsolete ranking files and stale period reports from earlier runs.
+        for path in output_dir.glob("*.json"):
+            if path.name not in expected and (
+                path.name.startswith("skills_by_highest_")
+                or path.name.startswith("skills_by_lowest_")
+                or path.name.startswith("skills_by_month_")
+                or path.name.startswith("skills_by_year_")
+            ):
+                path.unlink()
+
+        _write_json(state_path, {"max_job_id": max_id, "analyzed_at": analyzed_at})
+        return metadata
+    finally:
+        connection.close()
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Analyze scraped Freelancer job skills")
-    parser.add_argument("--database", type=Path, default=DEFAULT_DB_PATH, help="Path to scraped_jobs.db")
-    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT_DIR, help="JSON output directory")
+    parser = argparse.ArgumentParser(description="Analyze scraped USD Freelancer jobs")
+    parser.add_argument("--database", type=Path, default=DEFAULT_DB)
+    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     args = parser.parse_args()
-
-    written = analyze(args.database, args.output)
-    print(f"Analyzed {len(skills)} skills")
-    for filename, path in written.items():
-        print(f"Wrote {path}")
+    metadata = analyze(args.database, args.output)
+    print(json.dumps(metadata, indent=2))
 
 
 if __name__ == "__main__":

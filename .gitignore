@@ -2,8 +2,8 @@
 -testing*-.
 
 #
-scraper_output/*
-analyzer_output/*
+scraper_output/
+analyzer_output/
 
 # Python
 __pycache__/
