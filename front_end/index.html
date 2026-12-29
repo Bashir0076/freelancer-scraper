@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Freelance Radar</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="app-header">
+        <div class="container header-inner">
+            <div class="brand">
+                <h1 class="brand-title">Freelance Radar</h1>
+                <p class="brand-subtitle">Freelance market intelligence</p>
+            </div>
+            <div class="status status-loading" id="status" role="status" aria-live="polite">
+                Loading reports…
+            </div>
+        </div>
+    </header>
+
+    <main class="container main-content">
+        <!-- Error banner: shown when a request fails. -->
+        <div id="error-banner" class="error-banner" role="alert" hidden></div>
+
+        <!-- Report type and period selectors. -->
+        <section class="page-controls" aria-label="Report selection">
+            <div class="control-group">
+                <label for="type-select">Report type</label>
+                <select id="type-select">
+                    <option value="monthly">Monthly</option>
+                    <option value="yearly">Yearly</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <label for="period-select">Report period</label>
+                <select id="period-select" disabled>
+                    <option value="">Loading…</option>
+                </select>
+            </div>
+        </section>
+
+        <!-- Analyzer statistics cards. -->
+        <section class="stats-grid" aria-label="Analyzer statistics">
+            <article class="stat-card">
+                <h3 class="stat-label">Jobs analyzed</h3>
+                <div class="stat-value" id="stat-jobs-value">—</div>
+                <div class="stat-sub" id="stat-jobs-sub"></div>
+            </article>
+            <article class="stat-card">
+                <h3 class="stat-label">Skills analyzed</h3>
+                <div class="stat-value" id="stat-skills-value">—</div>
+                <div class="stat-sub"></div>
+            </article>
+            <article class="stat-card">
+                <h3 class="stat-label">Analysis coverage</h3>
+                <div class="stat-value" id="stat-coverage-value">—</div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="stat-coverage-bar"></div>
+                </div>
+            </article>
+            <article class="stat-card">
+                <h3 class="stat-label">Available reports</h3>
+                <div class="stat-value" id="stat-reports-value">—</div>
+                <div class="stat-sub" id="stat-reports-sub"></div>
+            </article>
+        </section>
+
+        <!-- Market signals: top-demand chart and key analytics. -->
+        <section class="market-signals" aria-label="Market signals">
+            <h2 class="section-title">Market signals</h2>
+            <div class="signals-grid">
+                <div class="card card-chart">
+                    <h3 class="card-title">Top skills by demand</h3>
+                    <div id="top-demand-chart" class="bar-chart">
+                        <p class="empty">Loading…</p>
+                    </div>
+                </div>
+                <div class="card">
+                    <h3 class="card-title">Key analytics</h3>
+                    <div id="key-analytics" class="key-analytics">
+                        <p class="empty">Loading…</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Compact analyzer metadata (collapsible). -->
+        <section class="metadata-section" aria-label="Analyzer metadata">
+            <details>
+                <summary class="section-title">Analyzer metadata</summary>
+                <div id="metadata-grid" class="metadata-grid"></div>
+            </details>
+        </section>
+
+        <!-- Skill analytics table with search, sort, pagination. -->
+        <section class="table-section" aria-label="Skill analytics">
+            <div class="table-header">
+                <h2 class="section-title">Skill analytics</h2>
+                <div class="table-controls">
+                    <input
+                        type="search"
+                        id="search-input"
+                        placeholder="Search skills…"
+                        aria-label="Search skills"
+                    >
+                    <select id="page-size-select" aria-label="Rows per page">
+                        <option value="25">25 / page</option>
+                        <option value="50">50 / page</option>
+                        <option value="100">100 / page</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="table-wrapper">
+                <table class="data-table" id="analytics-table">
+                    <thead>
+                        <tr>
+                            <th>Skill</th>
+                            <th data-sort="demand" class="num">Demand</th>
+                            <th data-sort="median_price" class="num">Median price</th>
+                            <th data-sort="median_offer" class="num">Median bid</th>
+                            <th data-sort="total_offers" class="num">Total bids</th>
+                            <th data-sort="demand_to_offer" class="num">Demand-to-bid ratio</th>
+                            <th data-sort="demand_rank" class="num">Demand rank</th>
+                            <th data-sort="median_price_rank" class="num">Median price rank</th>
+                            <th data-sort="median_offer_rank" class="num">Median bid rank</th>
+                            <th data-sort="demand_to_offer_rank" class="num">Demand-to-bid rank</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-body">
+                        <tr><td colspan="10" class="empty">Loading…</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="table-footer">
+                <div class="pagination-info" id="pagination-info">—</div>
+                <div class="pagination-controls">
+                    <button id="prev-btn" disabled>Previous</button>
+                    <span id="page-info">Page 1 of 1</span>
+                    <button id="next-btn" disabled>Next</button>
+                </div>
+                <div class="total-records" id="total-records">—</div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="app-footer">
+        <div class="container">
+            <p>Freelance Radar — presenting analyzer outputs. Prices shown without currency symbols.</p>
+        </div>
+    </footer>
+
+    <script type="module" src="js/app.js"></script>
+</body>
+</html>
