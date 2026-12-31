@@ -6,7 +6,6 @@ from selenium.webdriver.common.by import By
 
 
 options = Options()
-
 options.binary_location = "/bin/brave-browser"
 
 options.add_argument(

@@ -1,1 +1,0 @@
-files_uploaded / len(files_to_upload)
